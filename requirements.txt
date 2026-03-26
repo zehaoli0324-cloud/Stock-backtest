@@ -1,0 +1,10 @@
+flask==3.0.3
+flask-cors==4.0.1
+akshare==1.18.46
+openpyxl==3.1.5
+pandas==2.2.3
+Pillow==10.4.0
+pytesseract==0.3.13
+gunicorn==23.0.0
+xlrd==2.0.1
+openpyxl

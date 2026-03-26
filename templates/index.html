@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>选股回测 · StockBT V1</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg:       #07101c;
+    --panel:    #0d1e2f;
+    --border:   #1a3048;
+    --accent:   #00d4aa;
+    --accent2:  #0090ff;
+    --red:      #ff5252;
+    --green:    #00d4aa;
+    --text:     #e2eaf3;
+    --muted:    #5a7a96;
+    --radius:   14px;
+    --font-cn:  'Noto Sans SC', sans-serif;
+    --font-mono:'DM Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-cn);
+    min-height: 100vh;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid bg ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,212,170,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,170,.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .container {
+    position: relative; z-index: 1;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 24px 16px 60px;
+  }
+
+  /* ── Header ── */
+  header {
+    text-align: center;
+    padding: 36px 0 28px;
+  }
+
+  .logo-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(0,212,170,.1);
+    border: 1px solid rgba(0,212,170,.25);
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: .08em;
+    margin-bottom: 16px;
+  }
+  .logo-badge span { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50%      { opacity: .3; }
+  }
+
+  h1 {
+    font-size: clamp(22px, 5vw, 32px);
+    font-weight: 700;
+    letter-spacing: -.02em;
+    line-height: 1.2;
+  }
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* ── Card ── */
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-family: var(--font-mono);
+    color: var(--muted);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title::before {
+    content: '';
+    width: 3px; height: 12px;
+    background: var(--accent);
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: rgba(255,255,255,.04);
+    border-radius: 8px;
+    padding: 3px;
+    margin-bottom: 16px;
+  }
+  .tab {
+    flex: 1;
+    padding: 8px 4px;
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-family: var(--font-cn);
+    font-size: 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all .2s;
+    white-space: nowrap;
+  }
+  .tab.active {
+    background: var(--accent);
+    color: #000;
+    font-weight: 600;
+  }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Textarea ── */
+  textarea {
+    width: 100%;
+    background: rgba(255,255,255,.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 12px;
+    resize: vertical;
+    min-height: 80px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+
+  /* ── Drop zone ── */
+  .drop-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 32px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .25s;
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(0,212,170,.05);
+  }
+  .drop-zone input[type=file] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon {
+    font-size: 28px; margin-bottom: 8px;
+  }
+  .drop-text { color: var(--muted); font-size: 13px; line-height: 1.6; }
+  .drop-text strong { color: var(--text); }
+  .file-selected {
+    margin-top: 10px;
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(0,212,170,.12);
+    border: 1px solid rgba(0,212,170,.3);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--accent);
+    font-family: var(--font-mono);
+  }
+
+  /* ── Parse btn ── */
+  .parse-btn {
+    margin-top: 12px;
+    width: 100%;
+    padding: 10px;
+    background: rgba(0,144,255,.15);
+    border: 1px solid rgba(0,144,255,.3);
+    border-radius: 8px;
+    color: var(--accent2);
+    font-family: var(--font-cn);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .parse-btn:hover { background: rgba(0,144,255,.25); }
+
+  /* ── Code chips ── */
+  #code-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px;
+    background: rgba(255,255,255,.03);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .chip {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(0,212,170,.1);
+    border: 1px solid rgba(0,212,170,.25);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    animation: fadeIn .2s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; transform: scale(.9); } to { opacity:1; transform: scale(1); } }
+  .chip-code { font-family: var(--font-mono); color: var(--accent); font-weight: 500; }
+  .chip-name { color: var(--text); }
+  .chip-del {
+    background: none; border: none; color: var(--muted);
+    cursor: pointer; font-size: 14px; line-height: 1;
+    padding: 0 2px;
+    transition: color .15s;
+  }
+  .chip-del:hover { color: var(--red); }
+  .add-code-row {
+    display: flex; gap: 8px; margin-top: 10px;
+  }
+  .add-code-row input {
+    flex: 1;
+    background: rgba(255,255,255,.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .add-code-row input:focus { border-color: var(--accent); }
+  .add-code-row button {
+    padding: 8px 16px;
+    background: rgba(0,212,170,.15);
+    border: 1px solid rgba(0,212,170,.3);
+    border-radius: 8px;
+    color: var(--accent);
+    font-size: 18px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .add-code-row button:hover { background: rgba(0,212,170,.3); }
+
+  /* ── Date row ── */
+  .field-row {
+    display: flex; gap: 12px; flex-wrap: wrap;
+  }
+  .field {
+    flex: 1; min-width: 140px;
+  }
+  .field label {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-family: var(--font-mono);
+    letter-spacing: .06em;
+  }
+  .field input[type=date],
+  .field input[type=number] {
+    width: 100%;
+    background: rgba(255,255,255,.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    padding: 10px 12px;
+    outline: none;
+    transition: border-color .2s;
+    -webkit-appearance: none;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .field input[type=date]::-webkit-calendar-picker-indicator {
+    filter: invert(.5);
+    cursor: pointer;
+  }
+
+  /* ── Submit ── */
+  #run-btn {
+    width: 100%;
+    padding: 15px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 10px;
+    color: #000;
+    font-family: var(--font-cn);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity .2s, transform .1s;
+    margin-top: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+  #run-btn:hover { opacity: .9; }
+  #run-btn:active { transform: scale(.98); }
+  #run-btn:disabled { opacity: .5; cursor: not-allowed; }
+  #run-btn .btn-inner { display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+  /* ── Status ── */
+  #status {
+    margin-top: 14px;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+    display: none;
+    line-height: 1.5;
+  }
+  #status.info  { background: rgba(0,144,255,.1);  border: 1px solid rgba(0,144,255,.25); color: var(--accent2); display: block; }
+  #status.error { background: rgba(255,82,82,.1);  border: 1px solid rgba(255,82,82,.25); color: var(--red);     display: block; }
+  #status.ok    { background: rgba(0,212,170,.1);  border: 1px solid rgba(0,212,170,.25); color: var(--accent);  display: block; }
+
+  /* ── Progress ── */
+  .progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-bar.show { display: block; }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    width: 0%;
+    transition: width .4s ease;
+    animation: shimmer 1.5s infinite;
+  }
+  @keyframes shimmer {
+    0%   { filter: brightness(1); }
+    50%  { filter: brightness(1.3); }
+    100% { filter: brightness(1); }
+  }
+
+  /* ── Spinner ── */
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(0,0,0,.3);
+    border-top-color: #000;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Tips ── */
+  .tips {
+    margin-top: 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+  }
+  .tip-card {
+    background: rgba(255,255,255,.03);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .tip-card .tip-icon { font-size: 20px; margin-bottom: 6px; }
+  .tip-card .tip-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; font-family: var(--font-mono); }
+  .tip-card .tip-val { font-size: 13px; color: var(--text); }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 40px;
+    font-family: var(--font-mono);
+  }
+
+  /* ── Mobile tweaks ── */
+  @media (max-width: 480px) {
+    .container { padding: 12px 12px 50px; }
+    header { padding: 24px 0 18px; }
+    .card { padding: 16px; }
+    .tabs .tab { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="logo-badge"><span></span> StockBT V1 · 选股回测工具</div>
+    <h1>量化回测<br><em>20 个交易日涨跌分析</em></h1>
+    <p class="subtitle">基于 akshare · 支持沪深A股 · 输出带中文股名 Excel</p>
+  </header>
+
+  <!-- ── STEP 1: 股票代码 ── -->
+  <div class="card">
+    <div class="card-title">Step 1 · 输入股票代码</div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('manual')">手动输入</button>
+      <button class="tab" onclick="switchTab('file')">上传文件 / 拖入 Excel</button>
+      <button class="tab" onclick="switchTab('image')">截图识别</button>
+    </div>
+
+    <!-- 手动输入 -->
+    <div class="tab-panel active" id="tab-manual">
+      <textarea id="manual-input" rows="3"
+        placeholder="输入股票代码，例如：600519, 000858, 300750&#10;支持带前缀：SH600519  SZ000858"></textarea>
+      <button class="parse-btn" onclick="parseText()">🔍 解析代码</button>
+    </div>
+
+    <!-- 文件上传 -->
+    <div class="tab-panel" id="tab-file">
+      <div class="drop-zone" id="drop-zone"
+           ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)">
+        <input type="file" id="file-input" accept=".xlsx,.xls,.csv"
+               onchange="onFileChange(event)">
+        <div class="drop-icon">📂</div>
+        <div class="drop-text">
+          <strong>拖入 Excel / CSV 文件</strong><br>
+          或点击选择文件 (.xlsx .xls .csv)
+        </div>
+        <div class="file-selected" id="file-label" style="display:none"></div>
+      </div>
+      <button class="parse-btn" onclick="parseFile()">📊 从文件解析代码</button>
+    </div>
+
+    <!-- 截图识别 -->
+    <div class="tab-panel" id="tab-image">
+      <div class="drop-zone" id="img-drop-zone"
+           ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onImgDrop(event)">
+        <input type="file" id="img-input" accept="image/*" onchange="onImgChange(event)">
+        <div class="drop-icon">🖼</div>
+        <div class="drop-text">
+          <strong>拖入或选择截图</strong><br>
+          支持 JPG / PNG，自动 OCR 识别股票代码
+        </div>
+        <div class="file-selected" id="img-label" style="display:none"></div>
+      </div>
+      <button class="parse-btn" onclick="parseImage()">🔬 OCR 识别代码</button>
+    </div>
+
+    <!-- 代码 Chips -->
+    <div style="margin-top:16px">
+      <div class="card-title" style="margin-bottom:8px">已识别股票 <span id="code-count" style="color:var(--accent)">0</span> 只</div>
+      <div id="code-list"></div>
+      <div class="add-code-row">
+        <input id="add-input" type="text" placeholder="手动添加代码，如 600519" maxlength="8"
+               onkeydown="if(event.key==='Enter') addCodeManual()">
+        <button onclick="addCodeManual()">＋</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STEP 2: 日期 & 天数 ── -->
+  <div class="card">
+    <div class="card-title">Step 2 · 设置回测参数</div>
+    <div class="field-row">
+      <div class="field">
+        <label>起始日期（不含当日）</label>
+        <input type="date" id="start-date" value="">
+      </div>
+      <div class="field">
+        <label>回测交易日数</label>
+        <input type="number" id="n-days" value="20" min="1" max="60">
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RUN ── -->
+  <button id="run-btn" onclick="runBacktest()">
+    <div class="btn-inner" id="btn-inner">
+      <span>🚀</span><span>开始回测 · 下载 Excel</span>
+    </div>
+  </button>
+
+  <div class="progress-bar" id="progress-bar">
+    <div class="progress-fill" id="progress-fill"></div>
+  </div>
+
+  <div id="status"></div>
+
+  <!-- ── Tips ── -->
+  <div class="tips">
+    <div class="tip-card">
+      <div class="tip-icon">🔴</div>
+      <div class="tip-label">红色</div>
+      <div class="tip-val">当日上涨</div>
+    </div>
+    <div class="tip-card">
+      <div class="tip-icon">🟢</div>
+      <div class="tip-label">绿色</div>
+      <div class="tip-val">当日下跌</div>
+    </div>
+    <div class="tip-card">
+      <div class="tip-icon">📋</div>
+      <div class="tip-label">Sheet 1</div>
+      <div class="tip-val">全部股票汇总矩阵</div>
+    </div>
+    <div class="tip-card">
+      <div class="tip-icon">📈</div>
+      <div class="tip-label">后续 Sheet</div>
+      <div class="tip-val">每股详细 K 线</div>
+    </div>
+  </div>
+
+  <footer>StockBT V1 · Powered by akshare · 数据来自东方财富</footer>
+</div>
+
+<script>
+// ── State ──
+let codesMap = {};   // { code: name }
+let selectedFile = null;
+let selectedImg  = null;
+
+// ── Tab ──
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const names = ['manual','file','image'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ── Chips ──
+function renderChips() {
+  const list = document.getElementById('code-list');
+  list.innerHTML = '';
+  document.getElementById('code-count').textContent = Object.keys(codesMap).length;
+  for (const [code, name] of Object.entries(codesMap)) {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    chip.innerHTML = `
+      <span class="chip-code">${code}</span>
+      <span class="chip-name">${name !== code ? name : '查询中…'}</span>
+      <button class="chip-del" onclick="removeCode('${code}')">×</button>`;
+    list.appendChild(chip);
+  }
+}
+
+function removeCode(code) {
+  delete codesMap[code];
+  renderChips();
+}
+
+function mergeNames(codes, names) {
+  for (const c of codes) {
+    codesMap[c] = names[c] || c;
+  }
+  renderChips();
+}
+
+// ── Parse text ──
+async function parseText() {
+  const text = document.getElementById('manual-input').value.trim();
+  if (!text) return;
+  setStatus('info', '正在解析代码…');
+  try {
+    const res = await fetch('/api/parse-codes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    const d = await res.json();
+    if (d.error) throw new Error(d.error);
+    mergeNames(d.codes, d.names);
+    setStatus('ok', `✓ 识别到 ${d.codes.length} 只股票`);
+  } catch(e) { setStatus('error', '解析失败：' + e.message); }
+}
+
+// ── File drag/drop ──
+function onDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function onDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+function onDrop(e) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) setFileSelected(f);
+}
+function onImgDrop(e) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) setImgSelected(f);
+}
+function onFileChange(e) { if (e.target.files[0]) setFileSelected(e.target.files[0]); }
+function onImgChange(e)  { if (e.target.files[0]) setImgSelected(e.target.files[0]); }
+
+function setFileSelected(f) {
+  selectedFile = f;
+  const lbl = document.getElementById('file-label');
+  lbl.textContent = '📄 ' + f.name;
+  lbl.style.display = 'inline-flex';
+}
+function setImgSelected(f) {
+  selectedImg = f;
+  const lbl = document.getElementById('img-label');
+  lbl.textContent = '🖼 ' + f.name;
+  lbl.style.display = 'inline-flex';
+}
+
+async function parseFile() {
+  if (!selectedFile) { setStatus('error', '请先选择文件'); return; }
+  setStatus('info', `正在解析文件 ${selectedFile.name} …`);
+  const fd = new FormData();
+  fd.append('file', selectedFile);
+  try {
+    const res = await fetch('/api/parse-codes', { method: 'POST', body: fd });
+    const d = await res.json();
+    if (d.error) throw new Error(d.error);
+    mergeNames(d.codes, d.names);
+    setStatus('ok', `✓ 从文件识别到 ${d.codes.length} 只股票`);
+  } catch(e) { setStatus('error', '文件解析失败：' + e.message); }
+}
+
+async function parseImage() {
+  if (!selectedImg) { setStatus('error', '请先选择截图'); return; }
+  setStatus('info', `OCR 识别中 ${selectedImg.name} …`);
+  const fd = new FormData();
+  fd.append('file', selectedImg);
+  try {
+    const res = await fetch('/api/parse-codes', { method: 'POST', body: fd });
+    const d = await res.json();
+    if (d.error) throw new Error(d.error);
+    mergeNames(d.codes, d.names);
+    setStatus('ok', `✓ OCR 识别到 ${d.codes.length} 只股票`);
+  } catch(e) { setStatus('error', 'OCR 失败：' + e.message); }
+}
+
+// ── Manual add ──
+async function addCodeManual() {
+  const input = document.getElementById('add-input');
+  const raw = input.value.trim().replace(/\D/g,'').slice(-6);
+  if (raw.length !== 6) { setStatus('error', '请输入6位股票代码'); return; }
+  if (codesMap[raw] !== undefined) { setStatus('info', raw + ' 已存在'); return; }
+  codesMap[raw] = raw;
+  renderChips();
+  input.value = '';
+  // 异步查名字
+  try {
+    const res = await fetch('/api/stock-name/' + raw);
+    const d = await res.json();
+    codesMap[raw] = d.name || raw;
+    renderChips();
+  } catch {}
+}
+
+// ── Backtest ──
+async function runBacktest() {
+  const codes = Object.keys(codesMap);
+  if (codes.length === 0) { setStatus('error', '请先添加股票代码'); return; }
+  const dateVal = document.getElementById('start-date').value;
+  if (!dateVal) { setStatus('error', '请选择起始日期'); return; }
+  const nDays = parseInt(document.getElementById('n-days').value) || 20;
+
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  document.getElementById('btn-inner').innerHTML = '<div class="spinner"></div><span>回测中，请稍候…</span>';
+
+  const bar = document.getElementById('progress-bar');
+  const fill = document.getElementById('progress-fill');
+  bar.classList.add('show');
+  fill.style.width = '0%';
+
+  // 模拟进度
+  let prog = 0;
+  const timer = setInterval(() => {
+    prog = Math.min(prog + Math.random() * 8, 85);
+    fill.style.width = prog + '%';
+  }, 600);
+
+  setStatus('info', `⏳ 正在拉取 ${codes.length} 只股票 · ${nDays} 个交易日数据…`);
+
+  try {
+    const fd = new FormData();
+    codes.forEach(c => fd.append('codes', c));
+    fd.append('start_date', dateVal);
+    fd.append('n_days', nDays);
+
+    const res = await fetch('/api/backtest', { method: 'POST', body: fd });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || '服务器错误');
+    }
+
+    clearInterval(timer);
+    fill.style.width = '100%';
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `回测结果_${dateVal}_${nDays}日_${codes.length}只.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    setStatus('ok', `✅ 回测完成！Excel 已下载（${codes.length} 只股票 · ${nDays} 个交易日）`);
+  } catch(e) {
+    clearInterval(timer);
+    setStatus('error', '回测失败：' + e.message);
+  } finally {
+    btn.disabled = false;
+    document.getElementById('btn-inner').innerHTML = '<span>🚀</span><span>开始回测 · 下载 Excel</span>';
+    setTimeout(() => { bar.classList.remove('show'); fill.style.width = '0%'; }, 1000);
+  }
+}
+
+// ── Status ──
+function setStatus(type, msg) {
+  const el = document.getElementById('status');
+  el.className = type;
+  el.textContent = msg;
+}
+
+// ── Init default date ──
+(function() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  document.getElementById('start-date').value = d.toISOString().slice(0,10);
+})();
+</script>
+</body>
+</html>
